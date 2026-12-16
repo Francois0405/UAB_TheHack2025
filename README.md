@@ -1,93 +1,35 @@
-# UAB WiFi Dataset Analysis — UAB THE HACK! 2025
+# UAB WiFi Data Analysis — THE HACK! 2025
 
-Hackathon project: exploration and visualisation of the UAB campus WiFi network (access points and connected devices).
+A university hackathon project exploring campus WiFi access-point and client snapshots through Python data analysis and geospatial visualisation. The team extended organiser-provided starter materials with exploratory plots and Folium heatmaps, and built a Flask dashboard prototype to present the analysis.
 
-- **Event:** UAB THE HACK!, 8–9 November 2025
-- **Challenge provided by:** DTIC (UAB IT services), category *data analysis + AI/ML*
-- **Status:** hackathon prototype, not maintained. The analysis notebook and the heatmaps work on a data sample; the web dashboard
-  is incomplete (see [Status](#status-what-is-and-is-not-implemented)).
+## Project work
 
-The original challenge statement (levels, evaluation criteria, field descriptions) is kept unchanged in
-[`docs/CHALLENGE.md`](docs/CHALLENGE.md); the data dictionary is in [`docs/DATA_DICTIONARY.md`](docs/DATA_DICTIONARY.md).
-Those texts are organiser material, not a description of what was built here.
+- **Exploratory analysis:** the adapted notebook in `starter_kits/01_rookie_basic_analysis.ipynb` summarises access-point and client snapshots, including activity by hour, signal strength, network and band.
+- **Geospatial visualisation:** generated Folium maps show access-point locations and selected time slices. Existing HTML maps are in `starter_kits/` and `web/templates/`.
+- **Data helpers:** `starter_kits/utils/data_loader.py` contains loaders and summary helpers based on the challenge starter kit.
+- **Dashboard prototype:** `web/` contains a Flask interface and API routes intended to present network metrics and embed maps. It is incomplete; some charts return hard-coded illustrative values, and the chatbot endpoint is a placeholder rather than an LLM integration.
+- **Organiser materials:** `docs/`, `USAGE_GUIDE.md`, `starter_kits/` and `geolocation_package/` include challenge documentation, starter code and GIS data. These are supplied materials, not all team-authored implementation.
 
-## What the team built
+## Technology
 
-| Part | Location | Description |
-|---|---|---|
-| Analysis notebook | `starter_kits/01_rookie_basic_analysis.ipynb` | Based on the organisers' *Rookie* starter notebook. It loads a sample of AP and client snapshots, summarises them, and plots busiest APs, activity by hour, signal strength, network (UAB vs eduroam) and band. A final cell extends it with a Folium heatmap over the geolocated APs. |
-| Data loading helpers | `starter_kits/utils/data_loader.py` | `load_aps`, `load_clients`, `print_dataset_summary`, `get_top_aps` (from the starter kit). |
-| Heatmaps | `starter_kits/heatmap_*.html`, `web/templates/heatmap*.html` | Static Folium maps: AP positions and client density at selected hours (04:00, 08:00, 09:00, 10:00, 11:00). Generated from the data, saved as HTML. |
-| Web dashboard | `web/` | Flask app (`app.py`) with a single-page front end (`templates/index.html`, `static/`) that shows network figures and embeds the heatmaps. |
-| Geolocation package | `geolocation_package/` | Provided by the campus GIS service: GeoJSON with the positions of 958 APs (ETRS89 and WGS84), field docs and three example scripts. |
+Python, Pandas, NumPy, Jupyter, Flask and Folium, with organiser-provided geospatial data in GeoJSON.
 
-## Status: what is and is not implemented
+## Data access
 
-I read the code; I did not run it for this documentation.
+The full WiFi dataset was supplied for the event and is not included. The repository does contain anonymised sample snapshots and geolocation materials, whose redistribution permissions are not established. The sample data schema includes network/device identifiers and operational fields. **Do not promote this repository publicly until the data owner confirms permission.** See [DATA_PRIVACY_REVIEW.md](DATA_PRIVACY_REVIEW.md) for affected paths and field categories; it contains no sample values.
 
-**Works as far as the repository shows**
+The analysis notebook expects snapshot folders such as `data/aps/` and `data/clients/`, which are not present in the checkout. Re-running the analysis requires authorised challenge data or adapting the input paths to permitted samples. Do not attempt to reverse anonymisation.
 
-- Notebook analysis at the *Rookie* level: counts, top APs, hourly activity, signal and band distributions, one AP heatmap.
-- Precomputed heatmap HTML files.
+## Running the prototype
 
-**Incomplete or placeholder**
+The project has no pinned, complete environment specification. Install the packages needed for the component you intend to explore (for example, Pandas/NumPy for the loaders, Jupyter for the notebook, and Flask for the dashboard). The Flask app currently imports functions from `init` that are not implemented in the repository, so the complete dashboard data flow is not operational. It is presented as a prototype rather than a finished analytics platform.
 
-- **The web app cannot load data from this repository.** `web/app.py` imports `app`, `init_data`, `get_network_data` and
-  `analyze_data` from a module called `init`, but none of those functions are defined anywhere in the repository
-  (`starter_kits/init.py` only imports libraries and the loader helpers). Without them the import fails, Flask falls back to
-  an empty app and the data endpoints return their error branches. The missing module was probably never committed.
-- **Dashboard figures are placeholders.** `/api/dashboard-data` hard-codes the device-type split (45/25/15/10/5 %), the
-  repeater-status counts, "98.5 %" availability and "2.4 Gbps" bandwidth. They are not computed from the dataset.
-- **The "chatbot" endpoint is a stub.** `/api/chatbot` returns a fixed success message; there is no language model or retrieval behind it.
-- The heatmap routes read `templates/heatmap_APs.html` relative to the working directory, so they only find the files when the
-  app is started from `web/`.
-- The *Intermediate* and *Advanced* levels (mobility flows, anomaly detection, demand prediction, LLM/RAG, agents, digital twin)
-  were suggestions in the challenge; **none is implemented**. The notebook's "Insights" section still contains the template prompts.
-- No tests.
+No automated test suite is included. The static heatmap files can be opened in a browser without starting the Flask app.
 
-## Data
+## Team and attribution
 
-The full dataset (about 10 GB of AP snapshots and 3,205 client snapshots, April–July 2025, anonymised with HMAC-SHA256) belongs to
-the UAB and was provided for the event only; it is **not** in this repository. The challenge rules say not to redistribute it and
-not to try to reverse the anonymisation. `data/` contains two anonymised sample files (an AP snapshot and a client snapshot), and
-`geolocation_package/data/` the AP coordinates.
-
-> The notebook expects `data/aps/` and `data/clients/` folders of JSON snapshots, which are not present. To rerun it you need the
-> organisers' data or to adapt the paths to the two sample files.
-
-## Running it
-
-Python 3.8+ (the challenge statement); the committed bytecode shows 3.11 and 3.14 were used.
-
-```bash
-pip install -r requirements.txt            # pandas, numpy, tqdm; plotting libraries are commented out
-pip install matplotlib seaborn folium geopandas jupyter flask
-jupyter notebook starter_kits/
-```
-
-`requirements.txt` was written for the organisers' anonymisation scripts and does not list the plotting, mapping or Flask packages,
-so they are installed separately above. Versions were not recorded.
-
-The geolocation package ships its own examples (`geolocation_package/examples/`, see its `QUICK_START.md`); I have not run them.
-
-## Repository layout
-
-```
-docs/                 challenge statement and data dictionary (organisers)
-data/                 two anonymised sample files
-geolocation_package/  AP coordinates and examples (campus GIS service)
-starter_kits/         notebook, helpers, generated heatmaps
-web/                  Flask dashboard prototype
-etc/                  event and UAB logos, evaluation criteria image
-USAGE_GUIDE.md        organisers' guide to the dataset
-```
-
-## Authors
-
-Team commits are by François Liraud ([Francois0405](https://github.com/Francois0405)) and Chenyu ([Chenyu244](https://github.com/Chenyu244)),
-who wrote the web front end. The challenge text, starter kit, data and geolocation package were provided by DTIC and the campus GIS service.
+Team commits are by François Liraud ([Francois0405](https://github.com/Francois0405)) and Chenyu ([Chenyu244](https://github.com/Chenyu244)); the README records Chenyu's contribution to the web front end. Challenge brief, starter kit, sample data and geolocation package were provided by DTIC and the campus GIS service.
 
 ## License
 
-The challenge statement says the processing scripts are under the MIT licence, but the repository has no `LICENSE` file, and the
-data belongs to the UAB for educational use at the event only. Treat the repository as all rights reserved until a licence file is added.
+No license file is included. The challenge materials describe educational-use restrictions for data; confirm the rights for code and supplied materials before redistribution.
