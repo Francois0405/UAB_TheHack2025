@@ -1,281 +1,93 @@
-# UAB WiFi Dataset Analysis - UAB THE HACK! 2025
+# UAB WiFi Dataset Analysis — UAB THE HACK! 2025
 
-**Reto propuesto por:** DTIC (Serveis d'Informàtica UAB)
+Hackathon project: exploration and visualisation of the UAB campus WiFi network (access points and connected devices).
 
-**Evento:** UAB THE HACK! - 8 y 9 de noviembre de 2025
+- **Event:** UAB THE HACK!, 8–9 November 2025
+- **Challenge provided by:** DTIC (UAB IT services), category *data analysis + AI/ML*
+- **Status:** hackathon prototype, not maintained. The analysis notebook and the heatmaps work on a data sample; the web dashboard
+  is incomplete (see [Status](#status-what-is-and-is-not-implemented)).
 
-**Categoría:** Análisis de Datos + IA/ML
+The original challenge statement (levels, evaluation criteria, field descriptions) is kept unchanged in
+[`docs/CHALLENGE.md`](docs/CHALLENGE.md); the data dictionary is in [`docs/DATA_DICTIONARY.md`](docs/DATA_DICTIONARY.md).
+Those texts are organiser material, not a description of what was built here.
 
----
+## What the team built
 
-## Descripción del Reto
+| Part | Location | Description |
+|---|---|---|
+| Analysis notebook | `starter_kits/01_rookie_basic_analysis.ipynb` | Based on the organisers' *Rookie* starter notebook. It loads a sample of AP and client snapshots, summarises them, and plots busiest APs, activity by hour, signal strength, network (UAB vs eduroam) and band. A final cell extends it with a Folium heatmap over the geolocated APs. |
+| Data loading helpers | `starter_kits/utils/data_loader.py` | `load_aps`, `load_clients`, `print_dataset_summary`, `get_top_aps` (from the starter kit). |
+| Heatmaps | `starter_kits/heatmap_*.html`, `web/templates/heatmap*.html` | Static Folium maps: AP positions and client density at selected hours (04:00, 08:00, 09:00, 10:00, 11:00). Generated from the data, saved as HTML. |
+| Web dashboard | `web/` | Flask app (`app.py`) with a single-page front end (`templates/index.html`, `static/`) that shows network figures and embeds the heatmaps. |
+| Geolocation package | `geolocation_package/` | Provided by the campus GIS service: GeoJSON with the positions of 958 APs (ETRS89 and WGS84), field docs and three example scripts. |
 
-Analiza los datos de la red WiFi del campus de la UAB para descubrir patrones de uso, identificar problemas de conectividad y proponer mejoras basadas en datos reales.
+## Status: what is and is not implemented
 
-El dataset incluye información de **más de 1.000 Access Points** distribuidos por todo el campus y **miles de dispositivos** conectados durante el período abril-julio 2025.
+I read the code; I did not run it for this documentation.
 
----
+**Works as far as the repository shows**
 
-## Dataset
+- Notebook analysis at the *Rookie* level: counts, top APs, hourly activity, signal and band distributions, one AP heatmap.
+- Precomputed heatmap HTML files.
 
-### Estructura
+**Incomplete or placeholder**
 
-- **Datos de Access Points (7.229 archivos JSON)**
-  - Snapshots temporales de todos los APs del campus
-  - Frecuencia: mayor durante horas lectivas
-  - Tamaño: ~1.4MB por archivo (~10GB total)
+- **The web app cannot load data from this repository.** `web/app.py` imports `app`, `init_data`, `get_network_data` and
+  `analyze_data` from a module called `init`, but none of those functions are defined anywhere in the repository
+  (`starter_kits/init.py` only imports libraries and the loader helpers). Without them the import fails, Flask falls back to
+  an empty app and the data endpoints return their error branches. The missing module was probably never committed.
+- **Dashboard figures are placeholders.** `/api/dashboard-data` hard-codes the device-type split (45/25/15/10/5 %), the
+  repeater-status counts, "98.5 %" availability and "2.4 Gbps" bandwidth. They are not computed from the dataset.
+- **The "chatbot" endpoint is a stub.** `/api/chatbot` returns a fixed success message; there is no language model or retrieval behind it.
+- The heatmap routes read `templates/heatmap_APs.html` relative to the working directory, so they only find the files when the
+  app is started from `web/`.
+- The *Intermediate* and *Advanced* levels (mobility flows, anomaly detection, demand prediction, LLM/RAG, agents, digital twin)
+  were suggestions in the challenge; **none is implemented**. The notebook's "Insights" section still contains the template prompts.
+- No tests.
 
-- **Datos de Clientes/Dispositivos (3.205 archivos JSON)**
-  - Información detallada de dispositivos conectados
-  - ~10.000 dispositivos por snapshot
-  - Tamaño variable
+## Data
 
-### Período de Datos
+The full dataset (about 10 GB of AP snapshots and 3,205 client snapshots, April–July 2025, anonymised with HMAC-SHA256) belongs to
+the UAB and was provided for the event only; it is **not** in this repository. The challenge rules say not to redistribute it and
+not to try to reverse the anonymisation. `data/` contains two anonymised sample files (an AP snapshot and a client snapshot), and
+`geolocation_package/data/` the AP coordinates.
 
-**3 de abril - 10 de julio de 2025**
+> The notebook expects `data/aps/` and `data/clients/` folders of JSON snapshots, which are not present. To rerun it you need the
+> organisers' data or to adapt the paths to the two sample files.
 
-### Anonimización
+## Running it
 
-**Todos los datos personales han sido anonimizados** usando HMAC-SHA256 con clave secreta:
-- MACs de dispositivos → `CLIENT_8f3a2b1c4d5e`
-- IPs → `IP_a1b2c3d4e5f6`
-- Serials de APs → `AP_4d3c2b1a0f9e`
-- Usernames → `USER_9e8d7c6b5a4f`
-- VLANs → `VLAN_A`, `VLAN_B`, etc.
-
-**La anonimización es consistente:** un mismo dispositivo tendrá el mismo hash en todos los archivos, permitiendo análisis de movilidad temporal.
-
----
-
-## Niveles del Reto
-
-### Nivel 1: ROOKIE (Análisis Básico)
-
-**Objetivo:** Explorar y visualizar el dataset
-
-**Tareas sugeridas:**
-- Identificar zonas "hotspot" con alta densidad de dispositivos
-- Analizar patrones temporales (horas pico, días de la semana)
-- Visualizar distribución de dispositivos por edificio
-- Estadísticas básicas: número de APs, dispositivos únicos, etc.
-
-**Herramientas recomendadas:** Python, Pandas, Matplotlib, Seaborn
-
-**Entregable:** Notebook con visualizaciones y conclusiones
-
----
-
-### Nivel 2: INTERMEDIO (Análisis Avanzado)
-
-**Objetivo:** Descubrir patrones y problemas de conectividad
-
-**Tareas sugeridas:**
-- **Análisis de movilidad:** flujos de dispositivos entre edificios
-- **Calidad de servicio:** zonas con señal débil o problemas de conexión
-- **Mapas de calor:** densidad + calidad de señal sobre mapa del campus
-- **Anomalías:** APs con comportamiento inusual
-- **Segmentación:** análisis por tipo de red (UAB vs eduroam), tipo de dispositivo
-
-**Herramientas recomendadas:** Python, NetworkX, Plotly, Folium (mapas), scikit-learn
-
-**Entregable:** Dashboard interactivo + informe técnico
-
----
-
-### Nivel 3: AVANZADO (IA/ML/LLMs)
-
-**Objetivo:** Sistemas inteligentes para optimización y recomendaciones
-
-**Tareas sugeridas:**
-- **Predicción de demanda:** ML para anticipar saturación de APs
-- **Sistema de recomendaciones con LLM:** chatbot que responde preguntas sobre la infraestructura usando RAG
-- **Detección de anomalías:** ML no supervisado para identificar problemas
-- **Optimización:** algoritmos para redistribución de canales WiFi
-- **Agentes IA:** sistema multi-agente para diagnóstico y resolución
-- **Digital Twin:** simulador del campus WiFi en tiempo real
-
-**Herramientas recomendadas:** PyTorch/TensorFlow, LangChain, Claude/GPT APIs, FastAPI
-
-**Entregable:** Sistema funcional + demo + documentación técnica
-
----
-
-## Datos Disponibles
-
-### Campos en Access Points
-
-```json
-{
-  "name": "AP-VET71",                    // Nombre del AP (identifica edificio)
-  "serial": "AP_ea4f8dd0b2e0",           // Serial anonimizado
-  "macaddr": "AP_ea4f8dd0b2e0",          // MAC anonimizada
-  "ip_address": "IP_4a767db8d4a7",      // IP anonimizada
-  "site": "UAB",
-  "group_name": "Bellaterra",
-  "status": "Up" / "Down",
-  "client_count": 4,                     // Dispositivos conectados
-  "cpu_utilization": 8,                  // Porcentaje CPU
-  "mem_free": 158683136,
-  "model": "314",
-  "firmware_version": "10.6.0.3_90581",
-  "radios": [                            // 2.4GHz, 5GHz, 6GHz
-    {
-      "band": 1,                         // 0=2.4GHz, 1=5GHz, 3=6GHz
-      "channel": "112",
-      "macaddr": "RADIO_31814ada5fa1",
-      "radio_type": "802.11ac",
-      "status": "Up",
-      "tx_power": 17,                    // Potencia transmisión (dBm)
-      "utilization": 3                   // Porcentaje uso del canal
-    }
-  ],
-  "last_modified": 1747356419,           // Timestamp
-  "uptime": 3867941                      // Segundos de uptime
-}
-```
-
-### Campos en Clientes
-
-```json
-{
-  "macaddr": "CLIENT_87e3ddea248c",              // MAC anonimizada
-  "ip_address": "IP_b8b8ae24ea0e",              // IP anonimizada
-  "hostname": "HOST_87e3ddea248c",              // Hostname anonimizado
-  "username": "USER_87e3ddea248c",              // Username anonimizado
-  "name": "NAME_87e3ddea248c",                  // Name anonimizado
-  "associated_device": "AP_8e2d9933ec92",       // Serial del AP (match con APs)
-  "associated_device_name": "AP-CEDU26",        // Nombre del AP
-  "associated_device_mac": "AP_5cdc80c05afc",
-  "radio_mac": "RADIO_6fad7568e4d9",            // MAC del radio (match con AP)
-  "gateway_serial": "GW_5c870ce8653f",
-  "vlan": "VLAN_A",                             // VLAN pseudonimizada
-  "network": "UAB" / "eduroam",
-  "authentication_type": "MAC Authentication" / "DOT1X",
-  "band": 5,                                    // 2.4 o 5 GHz
-  "channel": "100 (20 MHz)",
-  "signal_db": -55,                             // Potencia señal (dBm)
-  "signal_strength": 5,                         // 1-5 (1=peor, 5=mejor)
-  "snr": 41,                                    // Signal-to-Noise Ratio
-  "speed": 96,                                  // Velocidad actual (Mbps)
-  "maxspeed": 192,                              // Velocidad máxima (Mbps)
-  "health": 100,                                // Health score 0-100
-  "manufacturer": "SMART Technologies, Inc.",
-  "os_type": "Android" / "iOS" / "Windows" / ...,
-  "client_category": "SmartDevice" / "Computer" / ...,
-  "last_connection_time": 1743587787000,        // Timestamp
-  "site": "UAB",
-  "group_name": "Bellaterra"
-}
-```
-
----
-
-## Geolocalización de APs
-
-**Estado:** En proceso (pendiente de recibir desde GIS)
-
-Se proporcionarán coordenadas geográficas de los APs para permitir visualizaciones en mapas del campus.
-
----
-
-## Starter Kit
-
-En la carpeta `starter_kits/` encontrarás:
-
-- `01_rookie_basic_analysis.ipynb`: Notebook con carga de datos y visualizaciones básicas
-- `utils/`: Funciones auxiliares para cargar y procesar datos
-
----
-
-## Instalación y Uso
-
-### Requisitos
+Python 3.8+ (the challenge statement); the committed bytecode shows 3.11 and 3.14 were used.
 
 ```bash
-python >= 3.8
-pandas
-matplotlib
-seaborn
-jupyter
-```
-
-### Instalación
-
-```bash
-# Clonar o descargar el repositorio
-git clone <repo-url>
-cd dtic-wifi-analysis
-
-# Instalar dependencias
-pip install -r requirements.txt
-
-# Lanzar Jupyter
+pip install -r requirements.txt            # pandas, numpy, tqdm; plotting libraries are commented out
+pip install matplotlib seaborn folium geopandas jupyter flask
 jupyter notebook starter_kits/
 ```
 
----
+`requirements.txt` was written for the organisers' anonymisation scripts and does not list the plotting, mapping or Flask packages,
+so they are installed separately above. Versions were not recorded.
 
-## Criterios de Evaluación
+The geolocation package ships its own examples (`geolocation_package/examples/`, see its `QUICK_START.md`); I have not run them.
 
-### Nivel Rookie (30%)
-- **Corrección técnica (40%):** Análisis correcto de los datos
-- **Visualizaciones (30%):** Claridad y efectividad de gráficos
-- **Insights (20%):** Descubrimientos interesantes
-- **Presentación (10%):** Comunicación de resultados
+## Repository layout
 
-### Nivel Intermedio (35%)
-- **Profundidad técnica (35%):** Complejidad del análisis
-- **Innovación (25%):** Enfoques originales
-- **Aplicabilidad (25%):** Utilidad para DTIC
-- **Visualizaciones (15%):** Dashboards interactivos
+```
+docs/                 challenge statement and data dictionary (organisers)
+data/                 two anonymised sample files
+geolocation_package/  AP coordinates and examples (campus GIS service)
+starter_kits/         notebook, helpers, generated heatmaps
+web/                  Flask dashboard prototype
+etc/                  event and UAB logos, evaluation criteria image
+USAGE_GUIDE.md        organisers' guide to the dataset
+```
 
-### Nivel Avanzado (35%)
-- **Innovación técnica (30%):** Uso no trivial de ML/LLMs/Agents
-- **Aplicabilidad real (25%):** ¿Lo usaría DTIC en producción?
-- **Complejidad (20%):** Integración de múltiples componentes
-- **Escalabilidad (15%):** ¿Funciona con el dataset completo?
-- **Demo (10%):** Presentación convincente
+## Authors
 
----
+Team commits are by François Liraud ([Francois0405](https://github.com/Francois0405)) and Chenyu ([Chenyu244](https://github.com/Chenyu244)),
+who wrote the web front end. The challenge text, starter kit, data and geolocation package were provided by DTIC and the campus GIS service.
 
-## Restricciones de Uso
+## License
 
-- **Solo para fines educativos e investigación** durante el hackathon
-- **No redistribuir** el dataset fuera del evento
-- **No intentar** revertir la anonimización (violación de privacidad)
-- Los datos se **eliminarán después del hackathon** (puedes conservar agregados anonimizados)
-
----
-
-## Recursos Adicionales
-
-### Documentación WiFi
-- [Aruba Central API](https://developer.arubanetworks.com/)
-- [802.11 Standards](https://en.wikipedia.org/wiki/IEEE_802.11)
-- [WiFi Signal Strength Guide](https://www.metageek.com/training/resources/wifi-signal-strength-basics/)
-
-### Análisis de Datos
-- [Pandas Documentation](https://pandas.pydata.org/docs/)
-- [NetworkX](https://networkx.org/) - Para análisis de grafos/movilidad
-- [Folium](https://python-visualization.github.io/folium/) - Mapas interactivos
-
-### Machine Learning
-- [scikit-learn](https://scikit-learn.org/)
-- [LangChain](https://www.langchain.com/) - Para integración con LLMs
-- [Anthropic Claude API](https://docs.anthropic.com/)
-
----
-
-## Contacto y Soporte
-
-**Durante el hackathon:**
-- Busca a los mentores de DTIC en el evento
-- Preguntas técnicas: albert.gil.lopez@uab.cat
-
----
-
-## Licencia
-
-El código de los scripts de procesamiento está bajo licencia MIT.
-Los datos son propiedad de la UAB y solo para uso educativo durante el evento.
-
+The challenge statement says the processing scripts are under the MIT licence, but the repository has no `LICENSE` file, and the
+data belongs to the UAB for educational use at the event only. Treat the repository as all rights reserved until a licence file is added.
